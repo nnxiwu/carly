@@ -129,6 +129,11 @@ All of this lives in `apps/api/src/auth` and `apps/mobile/src/auth`, so it can b
 - In the app, the refresh token is kept in the device's secure storage and the access token is kept in memory. The API client attaches the access token to each request. On a 401 it refreshes once and retries, and if the refresh fails it sends the user to the sign-in screen.
 - Secrets are never committed. Production traffic must use HTTPS.
 - Row Level Security stays enabled on every table, with no policies. Supabase's auto-generated data API therefore can't be used to read or write anything, and only the API, connecting to Postgres directly, can.
+- Passwords are hashed with argon2id (the `argon2` package). The salt and settings are stored inside the hash string.
+- The API uses plain SQL with the `pg` driver. `date` columns are returned as strings, and every query passes values as parameters (`$1`, `$2`), never glued into the SQL.
+- Refresh tokens are 32 random bytes (base64url). Only a SHA-256 hash is stored, because the token is already unguessable and the hash must be repeatable for lookups. Passwords use argon2 because people choose guessable passwords.
+- The `issueTokens` function creates an access token and a refresh token, saves the refresh token's hash, and is called by register, login and refresh. Each sign-in creates a new row, so each device has its own session.
+- Rotation: every refresh revokes the old refresh token and issues a new pair. A user who opens the app within 30 days of the last refresh stays signed in.
 
 ## API (MVP)
 
@@ -277,8 +282,6 @@ These live in the `default_maintenance_items` table, so they're data and can be 
 
 ## Open questions
 
-- Which password hash: argon2id or bcrypt. Decide when building sign-up.
-- How the API talks to Postgres: plain SQL with the `pg` driver, a query builder, or an ORM. Decide when building the first endpoint.
 - Where the Express API is hosted. Decide before the app needs to reach it from outside your laptop.
 - How to install the app on your iPhone once Expo Go isn't enough (development build). Decide at the start of Phase 3.
 
@@ -288,3 +291,4 @@ These live in the `default_maintenance_items` table, so they're data and can be 
 - Default items that depend on vehicle type (petrol, electric, moped). Needs a `vehicles` table with a type, and a `vehicle_type` on the default list.
 - Offline support
 - Android
+- Clean up old `refresh_tokens` rows (expired or revoked, kept for a short grace period) on a schedule
