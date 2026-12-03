@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { AppError } from "../middleware/errorHandler";
+import { randomBytes, createHash } from 'node:crypto';
 
 function loadSecret(): string {
   const value = process.env.JWT_ACCESS_SECRET;
@@ -31,4 +32,12 @@ export function verifyAccessToken(token: string): string {
     // fall through to the 401 below
   }
   throw new AppError(401, "unauthorized", "Invalid or expired token")
+}
+
+export function generateRefreshToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export function hashRefreshToken(token: string): string {
+  return createHash('sha256').update(token).digest("hex")
 }
