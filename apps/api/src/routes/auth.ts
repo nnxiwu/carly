@@ -7,6 +7,7 @@ import { AppError } from "../middleware/errorHandler";
 import { DatabaseError } from "pg";
 import { verifyPassword } from "../auth/password";
 import { issueTokens } from "../auth/session";
+import { hashRefreshToken } from "../auth/tokens";
 
 export const authRouter = Router();
 
@@ -18,6 +19,10 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().nonempty().max(128),
+});
+
+const refreshSchema = z.object({
+  refreshToken: z.string().min(1).max(200),
 });
 
 const dummyHash = hashPassword("not-a-real-password");
@@ -59,4 +64,33 @@ authRouter.post("/login", validateBody(loginSchema), async (req, res) => {
 
   const tokens = await issueTokens(user.id);
   res.json(tokens);
+});
+
+authRouter.post("/refresh", validateBody(refreshSchema), async (req, res) => {
+  const { refreshToken } = req.body;
+
+  const hashedRefreshToken = hashRefreshToken(refreshToken);
+  const sql =
+    "UPDATE refresh_tokens SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now() RETURNING user_id";
+  const values = [hashedRefreshToken];
+  const result = await pool.query(sql, values);
+  const userId = result.rows[0]?.user_id;
+  if (!userId) {
+    throw new AppError(401, "invalid_refresh_token", "Invalid refresh token");
+  }
+
+  const tokens = await issueTokens(userId);
+  res.json(tokens);
+});
+
+authRouter.post("/logout", validateBody(refreshSchema), async (req, res) => {
+  const { refreshToken } = req.body;
+
+  const hashedRefreshToken = hashRefreshToken(refreshToken);
+  const sql =
+    "UPDATE refresh_tokens SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL";
+  const values = [hashedRefreshToken];
+  await pool.query(sql, values);
+
+  res.status(204).end();
 });
