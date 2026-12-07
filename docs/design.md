@@ -105,7 +105,7 @@ Made with Google Stitch (a Google Labs tool). The prompts live in `stitch-prompt
 - Server state in the app (maintenance items and records) is managed with TanStack Query. UI state (which row is expanded, form inputs) is plain React state. There is no global store.
 - Last done, due date and status are never stored. They are derived by pure functions from the records, the interval and today's date.
 - Due-date logic lives in a shared pure `domain` package, so the app and the server use the same code and it can be tested with no React, Express or database. "Today" is passed in as an argument, never read inside the function, so tests can fix the date.
-- In the app, only `data-access/` calls the API, through hooks like `useMaintenanceItems` and `useLogService`. Components never call `fetch` directly.
+- In the app, only `api/` calls the API, through hooks like `useMaintenanceItems` and `useLogService`. Components never call `fetch` directly.
 - The API validates every request body with a schema library (zod) and returns errors in one consistent shape, `{ error: { code, message } }`.
 - Default items are seeded by the API on a user's first request: it copies `default_maintenance_items` into `maintenance_items` for that user, inserting only the ones missing, so it's safe to repeat.
 - Schema changes are SQL migrations committed in `supabase/migrations/`.
@@ -113,6 +113,7 @@ Made with Google Stitch (a Google Labs tool). The prompts live in `stitch-prompt
 - An item with no history has status `unknown`, not `overdue`. An item with interval `none` has no status at all.
 - Testing: Jest (Expo's default) for the pure functions only. No API or component tests in the MVP.
 - Styling: React Native `StyleSheet` with a TypeScript tokens file (colours, spacing, type scale) in `theme/`.
+- The app reads the API address from EXPO_PUBLIC_API_URL (set in apps/mobile/.env.local, with .env.example committed). On a phone, it must be the computer's Wi-Fi address, not localhost
 
 ## Authentication (hand-built, then swapped)
 
@@ -244,7 +245,7 @@ apps/
     app/           Expo Router screens (thin: they compose components)
     src/
       auth/          sign-in state, secure token storage, refresh handling
-      data-access/   API client and TanStack Query hooks
+      api/           API client and TanStack Query hooks
       components/    React Native components
       theme/         tokens.ts and shared styles
   api/           Node + Express (TypeScript)
@@ -259,7 +260,7 @@ supabase/
   migrations/    SQL schema, RLS, default items seed
 ```
 
-Rules of thumb: `packages/domain` never imports React, React Native, Express or TanStack Query. Only `apps/api/src/db` talks to Postgres. Only `apps/mobile/src/data-access` talks to the API. Everything about authentication stays inside the two `auth` folders.
+Rules of thumb: `packages/domain` never imports React, React Native, Express or TanStack Query. Only `apps/api/src/db` talks to Postgres. Only `apps/mobile/src/api` talks to the API. Everything about authentication stays inside the two `auth` folders.
 
 ## Default items (starting values)
 

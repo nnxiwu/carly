@@ -2,9 +2,12 @@ import "dotenv/config";
 import express from "express";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 import { authRouter } from "./routes/auth";
+import cors from "cors";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
+
+app.use(cors({ origin: "http://localhost:8081" }));
 
 app.use(express.json());
 
