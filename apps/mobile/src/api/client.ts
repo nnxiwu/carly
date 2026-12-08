@@ -1,3 +1,5 @@
+import { getAccessToken } from "./access-token";
+
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export class ApiError extends Error {
@@ -13,14 +15,14 @@ export class ApiError extends Error {
 type Options = {
   method?: string;
   body?: unknown;
-  accessToken?: string;
 };
 
 export async function apiFetch<T>(
   path: string,
   options: Options = {},
 ): Promise<T> {
-  const { method, body, accessToken } = options;
+  const { method, body } = options;
+  const accessToken = getAccessToken();
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
