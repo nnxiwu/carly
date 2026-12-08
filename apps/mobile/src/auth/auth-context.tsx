@@ -1,5 +1,12 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { apiFetch } from "@/api/client";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { ApiError, apiFetch } from "@/api/client";
 import { setAccessToken } from "@/api/access-token";
 import {
   clearRefreshToken,
@@ -7,13 +14,14 @@ import {
   saveRefreshToken,
 } from "@/api/refresh-token-storage";
 
-export type AuthStatus = "loading" | "signedOut" | "signedIn";
+export type AuthStatus = "loading" | "signedOut" | "signedIn" | "unreachable";
 
 type AuthContextValue = {
   status: AuthStatus;
   signIn: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  retry: () => Promise<void>;
 };
 
 type TokenResponse = {
@@ -74,8 +82,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("signedOut");
   }
 
+  const restoreStarted = useRef(false);
+
+  async function restoreSession(): Promise<void> {
+    setStatus("loading");
+
+    const refreshToken = await getRefreshToken();
+    if (!refreshToken) {
+      setStatus("signedOut");
+      return;
+    }
+
+    const options = {
+      method: "POST",
+      body: {
+        refreshToken,
+      },
+    };
+
+    try {
+      const result = await apiFetch<TokenResponse>("auth/refresh", options);
+      setAccessToken(result.accessToken);
+      await saveRefreshToken(result.refreshToken);
+      setStatus("signedIn");
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "invalid_refresh_token") {
+        await clearRefreshToken();
+        setStatus("signedOut");
+      } else {
+        setStatus("unreachable");
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (restoreStarted.current) return;
+    restoreStarted.current = true;
+    restoreSession();
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ status, signIn, register, signOut }}>
+    <AuthContext.Provider
+      value={{ status, signIn, register, signOut, retry: restoreSession }}
+    >
       {children}
     </AuthContext.Provider>
   );
