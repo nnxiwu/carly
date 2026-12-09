@@ -40,6 +40,7 @@ export async function apiFetch<T>(
       body: JSON.stringify(body),
     });
   } catch (error) {
+    console.warn("fetch failed", API_URL, error);
     throw new ApiError(0, "network_error", "Could not reach the server");
   }
 

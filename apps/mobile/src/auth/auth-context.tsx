@@ -101,11 +101,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     try {
-      const result = await apiFetch<TokenResponse>("auth/refresh", options);
+      const result = await apiFetch<TokenResponse>("/auth/refresh", options);
       setAccessToken(result.accessToken);
       await saveRefreshToken(result.refreshToken);
       setStatus("signedIn");
     } catch (e) {
+      console.warn("restoreSession failed", e);
       if (e instanceof ApiError && e.code === "invalid_refresh_token") {
         await clearRefreshToken();
         setStatus("signedOut");
