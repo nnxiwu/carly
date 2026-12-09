@@ -41,7 +41,8 @@ function RootNavigator() {
         <Stack.Screen name="(app)" />
       </Stack.Protected>
       <Stack.Protected guard={status === "signedOut"}>
-        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(auth)/sign-in" />
+        <Stack.Screen name="(auth)/register" />
       </Stack.Protected>
     </Stack>
   );

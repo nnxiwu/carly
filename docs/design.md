@@ -113,13 +113,15 @@ Made with Google Stitch (a Google Labs tool). The prompts live in `stitch-prompt
 - An item with no history has status `unknown`, not `overdue`. An item with interval `none` has no status at all.
 - Testing: Jest (Expo's default) for the pure functions only. No API or component tests in the MVP.
 - Styling: React Native `StyleSheet` with a TypeScript tokens file (colours, spacing, type scale) in `theme/`.
-- The app reads the API address from EXPO_PUBLIC_API_URL (set in apps/mobile/.env.local, with .env.example committed). On a phone, it must be the computer's Wi-Fi address, not localhost
+- The app reads the API address from `EXPO_PUBLIC_API_URL` (set in `apps/mobile/.env`, with `.env.example` committed). The value is baked in when Expo starts, so restart with `npx expo start --clear` after changing it. On a phone, it must be the computer's Wi-Fi address, not localhost.
+- Screens are protected with Expo Router's protected routes (`Stack.Protected`) in the root layout, guarded by the auth status. The signed-in screens are the `(app)` group, which has its own layout (the tabs). The signed-out screens live in the `(auth)` folder, which has no layout, and are protected by name (`(auth)/sign-in`, `(auth)/register`). A guard must always lead to a real screen, never a bare group: a group has no address, so redirecting to it gives a 404 on web.
+- File names: kebab-case in `apps/mobile` (following the Expo template), camelCase in `apps/api` and `packages/domain`. Exported names keep their usual casing (`AuthProvider`, `useAuth`).
 
 ## Authentication (hand-built, then swapped)
 
 All of this lives in `apps/api/src/auth` and `apps/mobile/src/auth`, so it can be replaced as one unit later.
 
-- Sign-up: email and password. The email is lowercased and unique. The password is hashed with a slow password hash (argon2id or bcrypt, decided on the day) and the plain password is never stored or logged.
+- Sign-up: email and password. The email is lowercased and unique. The password is hashed with a slow password hash (argon2id, see below) and the plain password is never stored or logged.
 - Sign-in returns two tokens:
   - Access token: a signed JWT that holds the user ID (`sub`) and expires quickly (start with 15 minutes). It is sent on every API call in the `Authorization: Bearer` header.
   - Refresh token: a long random string (start with 30 days), stored in the database only as a hash. It is used to get a new access token without signing in again.
@@ -127,7 +129,12 @@ All of this lives in `apps/api/src/auth` and `apps/mobile/src/auth`, so it can b
 - Sign-out revokes the refresh token.
 - Failed sign-in always returns the same generic message, so it never reveals whether an email has an account.
 - The API verifies each access token's signature and expiry in middleware, using a secret from an environment variable, and takes the user ID from `sub`. The user ID never comes from the request body or URL, and every query filters by it.
-- In the app, the refresh token is kept in the device's secure storage and the access token is kept in memory. The API client attaches the access token to each request. On a 401 it refreshes once and retries, and if the refresh fails it sends the user to the sign-in screen.
+- In the app, the refresh token is kept in the device's secure storage (`expo-secure-store`) and the access token is kept in memory, in a module-level variable. The API client reads the access token itself and attaches it to each request. On a 401 it refreshes once and retries, and if the refresh fails it sends the user to the sign-in screen.
+- On web, secure storage doesn't exist, so the refresh token goes in `localStorage`. That is for development only: any script on the page can read it. A real web release would use `httpOnly` cookies instead.
+- An `AuthProvider` (React context) holds the auth status: `loading`, `signedOut`, `signedIn` or `unreachable`. Screens read it with `useAuth()` and never see the tokens. `signIn`, `register` and `signOut` store or clear the tokens first and change the status last.
+- At launch, the provider checks the stored refresh token once (guarded against running twice, because rotation would revoke the token on the second run). No token means `signedOut`. Only `invalid_refresh_token` clears the stored token. Any other failure, such as the server being unreachable, keeps it and shows a "Try again" screen.
+- Sign-out always clears the tokens on the device and goes to `signedOut`, even if the logout call fails. In that case the server-side token stays valid until it expires.
+- The register screen checks the password length before sending, for quick feedback. The server's check is the real rule. Both read `PASSWORD_MIN_LENGTH` from the `domain` package, so they can't drift apart.
 - Secrets are never committed. Production traffic must use HTTPS.
 - Row Level Security stays enabled on every table, with no policies. Supabase's auto-generated data API therefore can't be used to read or write anything, and only the API, connecting to Postgres directly, can.
 - Passwords are hashed with argon2id (the `argon2` package). The salt and settings are stored inside the hash string.
@@ -242,10 +249,12 @@ One repo, using npm workspaces:
 ```
 apps/
   mobile/        Expo app
-    app/           Expo Router screens (thin: they compose components)
     src/
-      auth/          sign-in state, secure token storage, refresh handling
-      api/           API client and TanStack Query hooks
+      app/           Expo Router screens (thin: they compose components)
+        (app)/         signed-in screens and the tab layout
+        (auth)/        sign-in and register screens
+      auth/          AuthProvider: auth status, sign-in, sign-out, restoring the session
+      api/           API client, access-token holder, refresh-token storage, TanStack Query hooks
       components/    React Native components
       theme/         tokens.ts and shared styles
   api/           Node + Express (TypeScript)
@@ -260,7 +269,7 @@ supabase/
   migrations/    SQL schema, RLS, default items seed
 ```
 
-Rules of thumb: `packages/domain` never imports React, React Native, Express or TanStack Query. Only `apps/api/src/db` talks to Postgres. Only `apps/mobile/src/api` talks to the API. Everything about authentication stays inside the two `auth` folders.
+Rules of thumb: `packages/domain` never imports React, React Native, Express or TanStack Query. Only `apps/api/src/db` talks to Postgres. Only `apps/mobile/src/api` talks to the API. Everything about authentication stays inside the two `auth` folders, apart from the access-token holder and refresh-token storage in `apps/mobile/src/api`, which the API client needs.
 
 ## Default items (starting values)
 
@@ -293,3 +302,6 @@ These live in the `default_maintenance_items` table, so they're data and can be 
 - Offline support
 - Android
 - Clean up old `refresh_tokens` rows (expired or revoked, kept for a short grace period) on a schedule
+- `httpOnly` cookies for the refresh token, if the web version is ever released (needs CSRF protection)
+- Wrap screens in `SafeAreaView` (from `react-native-safe-area-context`) during the design phase
+- ESLint, including the `func-style` rule: function declarations for top-level named functions, arrow functions for inline callbacks

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { PASSWORD_MIN_LENGTH } from "@carly/domain";
 import { validateBody } from "../middleware/validate";
 import { hashPassword } from "../auth/password";
 import { pool } from "../db";
@@ -13,7 +14,7 @@ export const authRouter = Router();
 
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
-  password: z.string().min(8).max(128),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(128),
 });
 
 const loginSchema = z.object({
