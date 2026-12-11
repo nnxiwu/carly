@@ -6,13 +6,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ApiError, apiFetch } from "@/api/client";
+import { apiFetch } from "@/api/client";
 import { setAccessToken } from "@/api/access-token";
 import {
   clearRefreshToken,
   getRefreshToken,
   saveRefreshToken,
 } from "@/api/refresh-token-storage";
+import { refreshSession } from "@/api/refresh-session";
 
 export type AuthStatus = "loading" | "signedOut" | "signedIn" | "unreachable";
 
@@ -87,32 +88,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function restoreSession(): Promise<void> {
     setStatus("loading");
 
-    const refreshToken = await getRefreshToken();
-    if (!refreshToken) {
-      setStatus("signedOut");
-      return;
-    }
-
-    const options = {
-      method: "POST",
-      body: {
-        refreshToken,
-      },
-    };
-
     try {
-      const result = await apiFetch<TokenResponse>("/auth/refresh", options);
-      setAccessToken(result.accessToken);
-      await saveRefreshToken(result.refreshToken);
-      setStatus("signedIn");
-    } catch (e) {
-      console.warn("restoreSession failed", e);
-      if (e instanceof ApiError && e.code === "invalid_refresh_token") {
-        await clearRefreshToken();
+      const result = await refreshSession();
+      if (!result) {
         setStatus("signedOut");
       } else {
-        setStatus("unreachable");
+        setStatus("signedIn");
       }
+    } catch (error) {
+      console.warn("refresh failed", error);
+      setStatus("unreachable");
     }
   }
 
