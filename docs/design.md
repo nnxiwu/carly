@@ -304,4 +304,5 @@ These live in the `default_maintenance_items` table, so they're data and can be 
 - Clean up old `refresh_tokens` rows (expired or revoked, kept for a short grace period) on a schedule
 - `httpOnly` cookies for the refresh token, if the web version is ever released (needs CSRF protection)
 - Wrap screens in `SafeAreaView` (from `react-native-safe-area-context`) during the design phase
+- Once users can delete or rename items (Phase 2), re-copying the defaults on every `GET /maintenance-items` would bring a deleted default back. Copy only once per user instead, for example by recording that the user has been seeded.
 - ESLint, including the `func-style` rule: function declarations for top-level named functions, arrow functions for inline callbacks

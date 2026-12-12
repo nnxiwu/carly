@@ -2,9 +2,9 @@
 
 Overwrite this file at the end of every session. Don't append.
 
-Last session: Days 10 and 11 done. `refreshSession()` in `apps/mobile/src/api/refresh-session.ts` does the refresh (read the stored token, `POST /auth/refresh`, store the new pair) and shares one in-flight refresh between callers. It returns the new access token, `null` when there's no session (it clears the stored token on `invalid_refresh_token`), and throws on other errors. `restoreSession` uses it. `apiFetch` refreshes once and retries when a request gets a 401 with code `unauthorized`; if the refresh returns `null` it calls `notifySessionExpired()`, and the provider (registered with `setOnSessionExpired`) sets `signedOut`. Tested with a 10-second token: two requests at once caused one refresh and both retried. The "session ended goes to sign-in" path wasn't tested.
+Last session: Day 12 done. `GET /maintenance-items` (in `apps/api/src/routes/maintenanceItems.ts`, behind `requireAuth`) copies any missing default items into the user's `maintenance_items` (`INSERT ... SELECT ... ON CONFLICT (user_id, name) DO NOTHING`, so it's safe to repeat), then returns their items in the domain `MaintenanceItem` shape, each with its history. It uses two queries (items, then all of the user's records) and groups the records by item in code, to avoid one query per item. The temporary `GET /me` route and the test buttons are gone.
 
-Next step: Day 12. `GET /maintenance-items` on the API: on a user's request, copy any missing default items from `default_maintenance_items` into their `maintenance_items` (safe to repeat), then return their items, each with its service history, in the domain shape (`MaintenanceItem`). Remove the temporary `GET /me` route and the test buttons on the home screen. Done when `curl` with an access token returns 12 items, and calling it twice doesn't duplicate them.
+Next step: Day 13. Show the items in the app, unstyled. Add TanStack Query (with its provider in the root layout) and a `useMaintenanceItems` hook in `apps/mobile/src/api` that calls `apiFetch("/maintenance-items")`. Replace the template's home screen with a plain list showing each item's name, last done, next due and status, using the `domain` functions (`getLastDone`, `getDueDate`, `getStatus`) with today's date. Handle the loading and error states. Done when the home tab lists your 12 items, all "unknown" (no history yet), with Fuel showing no status.
 
 Notes:
 
@@ -24,7 +24,7 @@ Notes:
 - Test users `test@example.com` and `second@example.com` exist in the database.
 - Known limitation: registration reveals whether an email exists. Mitigations later: rate limiting and Supabase Auth with email verification.
 - Cleanup of old `refresh_tokens` rows (expired or revoked) is still to do, on a schedule.
-- The temporary `GET /me` route and the "Test /me" buttons should be removed on Day 12.
+- To call a protected route with `curl`, log in with a one-line command that saves the access token in a shell variable (`TOKEN=$(curl ... | sed ...)`), then send `-H "Authorization: Bearer $TOKEN"`. Keep tokens out of chats and commits. A `\` at the end of a line must be the last character, or the command breaks.
 - Only the 401 code `unauthorized` (from `requireAuth`) triggers a refresh. Login and refresh send other codes, so they never trigger one (otherwise a failed refresh would wait for itself forever).
 - To test token expiry, set `ACCESS_TOKEN_SECONDS` in `apps/api/src/auth/tokens.ts` to 10. Never commit that.
 - The sign-out button on the home screen is temporary. It moves when the real screens are designed.

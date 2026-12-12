@@ -59,18 +59,6 @@ export default function HomeScreen() {
           />
         </ThemedView>
         <Button title="Sign out" onPress={() => signOut()} />
-        <Button
-          title="Test /me"
-          onPress={async () => {
-            try {
-              const me = await Promise.all([apiFetch("/me"), apiFetch("/me")]);
-              console.log("me", me);
-            } catch (e) {
-              console.warn("me failed", e);
-            }
-          }}
-        />
-
         {Platform.OS === "web" && <WebBadge />}
       </SafeAreaView>
     </ThemedView>
