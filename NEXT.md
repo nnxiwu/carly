@@ -2,9 +2,9 @@
 
 Overwrite this file at the end of every session. Don't append.
 
-Last session: Day 9 done. The app has auth: an API client (`apiFetch`) that attaches the access token itself, the access token in memory, the refresh token in secure storage (`localStorage` on web), and an `AuthProvider` with the status `loading`, `signedOut`, `signedIn` or `unreachable`. At launch it restores the session from the stored refresh token. The root layout uses protected routes to show the tabs or the sign-in and register screens. Sign-in, register and sign-out work, and the app stays signed in after a reload. Not built yet: refreshing on a 401 mid-session.
+Last session: Days 10 and 11 done. `refreshSession()` in `apps/mobile/src/api/refresh-session.ts` does the refresh (read the stored token, `POST /auth/refresh`, store the new pair) and shares one in-flight refresh between callers. It returns the new access token, `null` when there's no session (it clears the stored token on `invalid_refresh_token`), and throws on other errors. `restoreSession` uses it. `apiFetch` refreshes once and retries when a request gets a 401 with code `unauthorized`; if the refresh returns `null` it calls `notifySessionExpired()`, and the provider (registered with `setOnSessionExpired`) sets `signedOut`. Tested with a 10-second token: two requests at once caused one refresh and both retried. The "session ended goes to sign-in" path wasn't tested.
 
-Next step: Day 10. Move the refresh logic out of `restoreSession` into one shared function in `apps/mobile/src/api`, which reads the stored refresh token, calls `POST /auth/refresh`, and stores the new pair. If a refresh is already running, a second caller gets the same in-flight promise instead of starting another (rotation would revoke the token under it). `restoreSession` then uses this function. Done when app-open still restores the session and nothing else changes. Day 11 uses the same function for the retry on a 401.
+Next step: Day 12. `GET /maintenance-items` on the API: on a user's request, copy any missing default items from `default_maintenance_items` into their `maintenance_items` (safe to repeat), then return their items, each with its service history, in the domain shape (`MaintenanceItem`). Remove the temporary `GET /me` route and the test buttons on the home screen. Done when `curl` with an access token returns 12 items, and calling it twice doesn't duplicate them.
 
 Notes:
 
@@ -24,5 +24,7 @@ Notes:
 - Test users `test@example.com` and `second@example.com` exist in the database.
 - Known limitation: registration reveals whether an email exists. Mitigations later: rate limiting and Supabase Auth with email verification.
 - Cleanup of old `refresh_tokens` rows (expired or revoked) is still to do, on a schedule.
-- The temporary `GET /me` route should be removed once real protected routes exist (Day 12, with `GET /maintenance-items`).
+- The temporary `GET /me` route and the "Test /me" buttons should be removed on Day 12.
+- Only the 401 code `unauthorized` (from `requireAuth`) triggers a refresh. Login and refresh send other codes, so they never trigger one (otherwise a failed refresh would wait for itself forever).
+- To test token expiry, set `ACCESS_TOKEN_SECONDS` in `apps/api/src/auth/tokens.ts` to 10. Never commit that.
 - The sign-out button on the home screen is temporary. It moves when the real screens are designed.
