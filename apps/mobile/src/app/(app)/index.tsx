@@ -9,6 +9,7 @@ import { ThemedView } from "@/components/themed-view";
 import { WebBadge } from "@/components/web-badge";
 import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
 import { useAuth } from "@/auth/auth-context";
+import { apiFetch } from "@/api/client";
 
 function getDevMenuHint() {
   if (Platform.OS === "web") {
@@ -58,6 +59,17 @@ export default function HomeScreen() {
           />
         </ThemedView>
         <Button title="Sign out" onPress={() => signOut()} />
+        <Button
+          title="Test /me"
+          onPress={async () => {
+            try {
+              const me = await Promise.all([apiFetch("/me"), apiFetch("/me")]);
+              console.log("me", me);
+            } catch (e) {
+              console.warn("me failed", e);
+            }
+          }}
+        />
 
         {Platform.OS === "web" && <WebBadge />}
       </SafeAreaView>

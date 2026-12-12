@@ -13,7 +13,7 @@ import {
   getRefreshToken,
   saveRefreshToken,
 } from "@/api/refresh-token-storage";
-import { refreshSession } from "@/api/refresh-session";
+import { refreshSession, setOnSessionExpired } from "@/api/refresh-session";
 
 export type AuthStatus = "loading" | "signedOut" | "signedIn" | "unreachable";
 
@@ -105,6 +105,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (restoreStarted.current) return;
     restoreStarted.current = true;
     restoreSession();
+  }, []);
+
+  useEffect(() => {
+    setOnSessionExpired(() => setStatus("signedOut"));
+    return () => setOnSessionExpired(null);
   }, []);
 
   return (

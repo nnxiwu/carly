@@ -3,6 +3,7 @@ import express from "express";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 import { authRouter } from "./routes/auth";
 import cors from "cors";
+import { requireAuth } from "./middleware/requireAuth";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -16,6 +17,10 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/auth", authRouter);
+
+app.get("/me", requireAuth, (_req, res) => {
+  res.json({ userId: res.locals.userId });
+});
 
 app.use(notFound);
 app.use(errorHandler);

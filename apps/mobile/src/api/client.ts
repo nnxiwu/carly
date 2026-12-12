@@ -1,4 +1,5 @@
 import { getAccessToken } from "./access-token";
+import { notifySessionExpired, refreshSession } from "./refresh-session";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -20,6 +21,7 @@ type Options = {
 export async function apiFetch<T>(
   path: string,
   options: Options = {},
+  isRetry = false,
 ): Promise<T> {
   const { method, body } = options;
   const accessToken = getAccessToken();
@@ -61,6 +63,17 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      result.error.code === "unauthorized" &&
+      !isRetry
+    ) {
+      const newToken = await refreshSession();
+      if (newToken) {
+        return apiFetch<T>(path, options, true);
+      }
+      notifySessionExpired();
+    }
     throw new ApiError(
       response.status,
       result.error.code,
