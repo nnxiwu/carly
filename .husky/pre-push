@@ -1,2 +1,4 @@
 npm test -w @carly/domain
 npm run typecheck -w @carly/api
+npx eslint .
+npm run lint -w mobile

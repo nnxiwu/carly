@@ -5,7 +5,7 @@ import {
   format,
   differenceInCalendarDays,
 } from "date-fns";
-import { MaintenanceItem, Status } from "./types";
+import { type MaintenanceItem, type Status } from "./types";
 
 export const DUE_SOON_DAYS = 30;
 
