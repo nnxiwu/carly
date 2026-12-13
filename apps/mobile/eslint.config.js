@@ -22,6 +22,27 @@ module.exports = defineConfig([
       // Named functions as declarations; arrows only as inline callbacks.
       "func-style": ["error", "declaration"],
       "react/no-unescaped-entities": ["error", { forbid: [">", "}"] }],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@carly/domain/*"],
+              message: "Import from @carly/domain, not from its files.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // TypeScript-only rules. Expo loads the @typescript-eslint plugin only for these files.
+    files: ["**/*.ts", "**/*.tsx"],
+    rules: {
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { fixStyle: "inline-type-imports" },
+      ],
     },
   },
   {

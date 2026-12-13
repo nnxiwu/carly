@@ -26,6 +26,21 @@ module.exports = defineConfig([
         },
       ],
       "func-style": ["error", "declaration"],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@carly/domain/*"],
+              message: "Import from @carly/domain, not from its files.",
+            },
+          ],
+        },
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { fixStyle: "inline-type-imports" },
+      ],
     },
   },
 ]);
