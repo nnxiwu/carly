@@ -54,7 +54,7 @@ export async function apiFetch<T>(
 
   try {
     result = await response.json();
-  } catch (error) {
+  } catch {
     throw new ApiError(
       response.status,
       "invalid_response",

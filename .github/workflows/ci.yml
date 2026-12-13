@@ -36,6 +36,12 @@ jobs:
       - name: Check formatting
         run: npx prettier --check .
 
+      - name: Lint the mobile app
+        run: npm run lint -w mobile
+
+      - name: Lint the API and domain package
+        run: npx eslint .
+
       - name: Type check the API
         run: npm run typecheck -w @carly/api
 
