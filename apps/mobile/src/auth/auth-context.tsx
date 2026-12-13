@@ -14,6 +14,7 @@ import {
   saveRefreshToken,
 } from "@/api/refresh-token-storage";
 import { refreshSession, setOnSessionExpired } from "@/api/refresh-session";
+import { useQueryClient } from "@tanstack/react-query";
 
 export type AuthStatus = "loading" | "signedOut" | "signedIn" | "unreachable";
 
@@ -33,6 +34,7 @@ type TokenResponse = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>("loading");
 
   async function signIn(email: string, password: string): Promise<void> {
@@ -80,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setAccessToken(null);
     await clearRefreshToken();
+    queryClient.clear();
     setStatus("signedOut");
   }
 
@@ -108,9 +111,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setOnSessionExpired(() => setStatus("signedOut"));
+    setOnSessionExpired(() => {
+      queryClient.clear();
+      setStatus("signedOut");
+    });
     return () => setOnSessionExpired(null);
-  }, []);
+  }, [queryClient]);
 
   return (
     <AuthContext.Provider
