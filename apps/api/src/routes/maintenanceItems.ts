@@ -2,6 +2,9 @@ import { Router } from "express";
 import { pool } from "../db";
 import { requireAuth } from "../middleware/requireAuth";
 import type { MaintenanceItem, ServiceRecord } from "@carly/domain";
+import { z } from "zod";
+import { validateBody, validateParams } from "../middleware/validate";
+import { AppError } from "../middleware/errorHandler";
 
 type ItemRow = {
   id: string;
@@ -38,6 +41,14 @@ export const maintenanceItemsRouter = Router();
 
 maintenanceItemsRouter.use(requireAuth);
 
+function toServiceRecord(row: RecordRow): ServiceRecord {
+  return {
+    id: row.id,
+    date: row.date,
+    notes: row.notes ?? undefined,
+  };
+}
+
 maintenanceItemsRouter.get("/", async (_req, res) => {
   const userId = res.locals.userId;
 
@@ -69,11 +80,7 @@ maintenanceItemsRouter.get("/", async (_req, res) => {
   const historyByItem = new Map<string, ServiceRecord[]>();
   for (const serviceRecord of serviceRecords.rows) {
     const history = historyByItem.get(serviceRecord.maintenance_item_id) ?? [];
-    history.push({
-      id: serviceRecord.id,
-      date: serviceRecord.date,
-      notes: serviceRecord.notes ?? undefined,
-    });
+    history.push(toServiceRecord(serviceRecord));
     historyByItem.set(serviceRecord.maintenance_item_id, history);
   }
 
@@ -83,3 +90,37 @@ maintenanceItemsRouter.get("/", async (_req, res) => {
     ),
   );
 });
+
+const createRecordSchema = z.object({
+  date: z.iso.date(),
+  notes: z.string().trim().max(500).optional(),
+});
+
+const itemParamsSchema = z.object({ maintenanceItemId: z.uuid() });
+
+maintenanceItemsRouter.post(
+  "/:maintenanceItemId/records",
+  validateParams(itemParamsSchema),
+  validateBody(createRecordSchema),
+  async (req, res) => {
+    const userId = res.locals.userId;
+    const { maintenanceItemId } = req.params;
+    const { date, notes } = req.body;
+
+    const result = await pool.query(
+      `INSERT INTO service_records (user_id, maintenance_item_id, date, notes)
+      SELECT $1, id, $3, $4
+      FROM maintenance_items
+      WHERE id = $2 AND user_id = $1
+      RETURNING id, date, notes`,
+      [userId, maintenanceItemId, date, notes ?? null],
+    );
+
+    const record = result.rows[0];
+    if (!record) {
+      throw new AppError(404, "not_found", "Maintenance item not found");
+    }
+
+    res.status(201).json(toServiceRecord(record));
+  },
+);

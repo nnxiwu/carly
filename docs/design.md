@@ -103,8 +103,10 @@ Made with Google Stitch (a Google Labs tool). The prompts live in `stitch-prompt
 - Three pieces: the Expo (React Native, TypeScript) app, a Node.js + Express API (TypeScript), and Supabase Postgres for data. The app never talks to Supabase directly. All data goes through the Express API.
 - The MVP app runs in Expo Go on your iPhone. Switch to a development build when starting Phase 3 (widgets need one).
 - Server state in the app (maintenance items and records) is managed with TanStack Query. UI state (which row is expanded, form inputs) is plain React state. There is no global store.
+- The TanStack Query cache is cleared on sign-out and when the session expires, so the next user on the device never sees the previous user's data. Its provider sits outside `AuthProvider` so auth can reach the client.
+- Linting: ESLint with Expo's config for the app and `typescript-eslint` for the API and domain package. Rules beyond the defaults: unused imports are removed on `--fix`, type-only imports use `type`, top-level named functions are declarations (`func-style`), and `@carly/domain` is only imported through its entry point. It runs on commit (before Prettier) and in CI.
 - Last done, due date and status are never stored. They are derived by pure functions from the records, the interval and today's date.
-- Due-date logic lives in a shared pure `domain` package, so the app and the server use the same code and it can be tested with no React, Express or database. "Today" is passed in as an argument, never read inside the function, so tests can fix the date.
+- Due-date logic lives in a shared pure `domain` package, so the app and the server use the same code and it can be tested with no React, Express or database. "Today" is passed in as an argument, never read inside the function, so tests can fix the date. The app gets it with `toDateString(new Date())` from the `domain` package, which formats in local time (never `toISOString()`, which is UTC and gives yesterday's date before 11am in Melbourne).
 - In the app, only `api/` calls the API, through hooks like `useMaintenanceItems` and `useLogService`. Components never call `fetch` directly.
 - The API validates every request body with a schema library (zod) and returns errors in one consistent shape, `{ error: { code, message } }`.
 - Default items are seeded by the API on a user's first request: it copies `default_maintenance_items` into `maintenance_items` for that user, inserting only the ones missing, so it's safe to repeat.
@@ -152,8 +154,10 @@ Dates are `"YYYY-MM-DD"` strings. The auth endpoints are public. Every other end
 - `POST /auth/refresh`: body `{ refreshToken }`. Returns a new pair of tokens.
 - `POST /auth/logout`: body `{ refreshToken }`. Revokes it.
 - `GET /maintenance-items`: the user's maintenance items, each with its history. Seeds the default items on the first call.
-- `POST /maintenance-items/:maintenanceItemId/records`: body `{ date, notes? }`. Adds a record to that item.
-- `DELETE /records/:recordId`: deletes one record.
+- `POST /maintenance-items/:maintenanceItemId/records`: body `{ date, notes? }` (`date` must be a real `YYYY-MM-DD` date, `notes` at most 500 characters). Adds a record to that item and returns it with 201.
+- `DELETE /records/:recordId`: deletes one record and returns 204.
+
+IDs in the URL are validated as UUIDs, so a malformed ID returns 400 instead of reaching Postgres. Ownership is checked inside the same SQL statement as the insert or delete. A resource that doesn't exist and one that belongs to someone else both return 404, so the API never reveals which IDs exist.
 
 ## Dates
 
@@ -305,4 +309,3 @@ These live in the `default_maintenance_items` table, so they're data and can be 
 - `httpOnly` cookies for the refresh token, if the web version is ever released (needs CSRF protection)
 - Wrap screens in `SafeAreaView` (from `react-native-safe-area-context`) during the design phase
 - Once users can delete or rename items (Phase 2), re-copying the defaults on every `GET /maintenance-items` would bring a deleted default back. Copy only once per user instead, for example by recording that the user has been seeded.
-- ESLint, including the `func-style` rule: function declarations for top-level named functions, arrow functions for inline callbacks

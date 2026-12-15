@@ -16,3 +16,16 @@ export function validateBody(schema: ZodType) {
     next();
   };
 }
+
+export function validateParams(schema: ZodType) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req.params);
+    if (!result.success) {
+      const message = result.error.issues
+        .map((issue) => `${issue.path.join(".") || "params"}: ${issue.message}`)
+        .join("; ");
+      throw new AppError(400, "validation_error", message);
+    }
+    next();
+  };
+}
