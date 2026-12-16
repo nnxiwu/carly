@@ -1,4 +1,11 @@
-import { ActivityIndicator, Button, FlatList, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Button,
+  FlatList,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/auth-context";
@@ -8,8 +15,12 @@ import {
   getLastDone,
   getStatus,
   type MaintenanceItem,
+  type ServiceRecord,
   toDateString,
 } from "@carly/domain";
+import { useLogService } from "@/api/use-log-service";
+import { useState } from "react";
+import { useDeleteServiceRecord } from "@/api/use-delete-service-record";
 
 export default function HomeScreen() {
   const { signOut } = useAuth();
@@ -49,12 +60,126 @@ function ItemRow({ item, today }: { item: MaintenanceItem; today: string }) {
   const dueDate = getDueDate(item);
   const lastDone = getLastDone(item);
 
+  const logService = useLogService();
+  const [isFormOpen, setIsFormOpen] = useState(false);
+
+  function handleDoneToday() {
+    logService.mutate({ maintenanceItemId: item.id, date: today });
+  }
+
+  let action;
+  if (item.interval.type === "none") {
+    action = (
+      <Button
+        title="Done today"
+        disabled={logService.isPending}
+        onPress={handleDoneToday}
+      />
+    );
+  } else if (isFormOpen) {
+    action = (
+      <LogServiceForm
+        maintenanceItemId={item.id}
+        today={today}
+        onClose={() => setIsFormOpen(false)}
+      />
+    );
+  } else {
+    action = <Button title="Log service" onPress={() => setIsFormOpen(true)} />;
+  }
+
   return (
     <View style={{ marginBottom: 16 }}>
       <Text>{item.name}</Text>
       {status && <Text>Status: {status}</Text>}
       {dueDate && <Text>Due date: {dueDate}</Text>}
       <Text>Last done: {lastDone ?? "Never"}</Text>
+      {action}
+      {logService.error && (
+        <Text>There has been an error. Please try again</Text>
+      )}
+      {item.history.map((serviceRecord) => (
+        <ServiceRecordRow
+          key={serviceRecord.id}
+          serviceRecord={serviceRecord}
+        />
+      ))}
+    </View>
+  );
+}
+
+function LogServiceForm({
+  maintenanceItemId,
+  today,
+  onClose,
+}: {
+  maintenanceItemId: string;
+  today: string;
+  onClose: () => void;
+}) {
+  const logService = useLogService();
+  const [date, setDate] = useState(today);
+  const [notes, setNotes] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+
+  function handleSave() {
+    if (date > today) {
+      setFormError("The date can't be in the future");
+      return;
+    }
+    setFormError(null);
+    logService.mutate(
+      { maintenanceItemId, date, notes: notes || undefined },
+      { onSuccess: onClose },
+    );
+  }
+
+  return (
+    <View>
+      <TextInput
+        value={date}
+        onChangeText={setDate}
+        placeholder="YYYY-MM-DD"
+        autoCapitalize="none"
+      />
+      <TextInput value={notes} onChangeText={setNotes} placeholder="Notes" />
+      <Button
+        title="Save"
+        disabled={logService.isPending}
+        onPress={handleSave}
+      />
+      <Button
+        title="Cancel"
+        disabled={logService.isPending}
+        onPress={onClose}
+      />
+      {formError && <Text>{formError}</Text>}
+      {logService.error && (
+        <Text>There has been an error. Please try again</Text>
+      )}
+    </View>
+  );
+}
+
+function ServiceRecordRow({ serviceRecord }: { serviceRecord: ServiceRecord }) {
+  const deleteServiceRecord = useDeleteServiceRecord();
+
+  function handleDelete() {
+    deleteServiceRecord.mutate({ recordId: serviceRecord.id });
+  }
+
+  return (
+    <View>
+      <Text>{serviceRecord.date}</Text>
+      {serviceRecord.notes ? <Text>{serviceRecord.notes}</Text> : null}
+      <Button
+        title="Delete"
+        onPress={handleDelete}
+        disabled={deleteServiceRecord.isPending}
+      />
+      {deleteServiceRecord.error && (
+        <Text>Couldn't delete this record. Please try again.</Text>
+      )}
     </View>
   );
 }
