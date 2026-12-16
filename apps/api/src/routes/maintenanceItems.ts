@@ -6,7 +6,7 @@ import { z } from "zod";
 import { validateBody, validateParams } from "../middleware/validate";
 import { AppError } from "../middleware/errorHandler";
 
-type ItemRow = {
+type MaintenanceItemDbRow = {
   id: string;
   name: string;
   interval_type: "months" | "none";
@@ -14,7 +14,7 @@ type ItemRow = {
   care_note: string | null;
 };
 
-type RecordRow = {
+type ServiceRecordDbRow = {
   id: string;
   maintenance_item_id: string;
   date: string;
@@ -22,7 +22,7 @@ type RecordRow = {
 };
 
 function toMaintenanceItem(
-  row: ItemRow,
+  row: MaintenanceItemDbRow,
   history: ServiceRecord[],
 ): MaintenanceItem {
   return {
@@ -41,7 +41,7 @@ export const maintenanceItemsRouter = Router();
 
 maintenanceItemsRouter.use(requireAuth);
 
-function toServiceRecord(row: RecordRow): ServiceRecord {
+function toServiceRecord(row: ServiceRecordDbRow): ServiceRecord {
   return {
     id: row.id,
     date: row.date,
@@ -61,7 +61,7 @@ maintenanceItemsRouter.get("/", async (_req, res) => {
     [userId],
   );
 
-  const maintenanceItems = await pool.query<ItemRow>(
+  const maintenanceItems = await pool.query<MaintenanceItemDbRow>(
     `SELECT id, name, interval_type, interval_value, care_note
      FROM maintenance_items
      WHERE user_id = $1
@@ -69,7 +69,7 @@ maintenanceItemsRouter.get("/", async (_req, res) => {
     [userId],
   );
 
-  const serviceRecords = await pool.query<RecordRow>(
+  const serviceRecords = await pool.query<ServiceRecordDbRow>(
     `SELECT id, maintenance_item_id, date, notes
      FROM service_records
      WHERE user_id = $1
@@ -77,16 +77,17 @@ maintenanceItemsRouter.get("/", async (_req, res) => {
     [userId],
   );
 
-  const historyByItem = new Map<string, ServiceRecord[]>();
+  const historyByMaintenanceItemId = new Map<string, ServiceRecord[]>();
   for (const serviceRecord of serviceRecords.rows) {
-    const history = historyByItem.get(serviceRecord.maintenance_item_id) ?? [];
+    const history =
+      historyByMaintenanceItemId.get(serviceRecord.maintenance_item_id) ?? [];
     history.push(toServiceRecord(serviceRecord));
-    historyByItem.set(serviceRecord.maintenance_item_id, history);
+    historyByMaintenanceItemId.set(serviceRecord.maintenance_item_id, history);
   }
 
   res.json(
     maintenanceItems.rows.map((row) =>
-      toMaintenanceItem(row, historyByItem.get(row.id) ?? []),
+      toMaintenanceItem(row, historyByMaintenanceItemId.get(row.id) ?? []),
     ),
   );
 });
@@ -99,7 +100,7 @@ const createRecordSchema = z.object({
 const itemParamsSchema = z.object({ maintenanceItemId: z.uuid() });
 
 maintenanceItemsRouter.post(
-  "/:maintenanceItemId/records",
+  "/:maintenanceItemId/service-records",
   validateParams(itemParamsSchema),
   validateBody(createRecordSchema),
   async (req, res) => {
@@ -116,11 +117,11 @@ maintenanceItemsRouter.post(
       [userId, maintenanceItemId, date, notes ?? null],
     );
 
-    const record = result.rows[0];
-    if (!record) {
+    const serviceRecord = result.rows[0];
+    if (!serviceRecord) {
       throw new AppError(404, "not_found", "Maintenance item not found");
     }
 
-    res.status(201).json(toServiceRecord(record));
+    res.status(201).json(toServiceRecord(serviceRecord));
   },
 );

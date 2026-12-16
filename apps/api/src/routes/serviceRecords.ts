@@ -5,24 +5,24 @@ import { z } from "zod";
 import { pool } from "../db";
 import { AppError } from "../middleware/errorHandler";
 
-export const recordsRouter = Router();
+export const serviceRecordsRouter = Router();
 
-recordsRouter.use(requireAuth);
+serviceRecordsRouter.use(requireAuth);
 
-const recordParamsSchema = z.object({
-  recordId: z.uuid(),
+const serviceRecordParamsSchema = z.object({
+  serviceRecordId: z.uuid(),
 });
 
-recordsRouter.delete(
-  "/:recordId",
-  validateParams(recordParamsSchema),
+serviceRecordsRouter.delete(
+  "/:serviceRecordId",
+  validateParams(serviceRecordParamsSchema),
   async (req, res) => {
     const userId = res.locals.userId;
-    const { recordId } = req.params;
+    const { serviceRecordId } = req.params;
 
     const result = await pool.query(
       `DELETE FROM service_records WHERE id = $1 AND user_id = $2`,
-      [recordId, userId],
+      [serviceRecordId, userId],
     );
 
     if (result.rowCount === 0) {

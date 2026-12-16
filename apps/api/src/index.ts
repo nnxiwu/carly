@@ -4,7 +4,7 @@ import { errorHandler, notFound } from "./middleware/errorHandler";
 import { authRouter } from "./routes/auth";
 import cors from "cors";
 import { maintenanceItemsRouter } from "./routes/maintenanceItems";
-import { recordsRouter } from "./routes/records";
+import { serviceRecordsRouter } from "./routes/serviceRecords";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -21,7 +21,7 @@ app.use("/auth", authRouter);
 
 app.use("/maintenance-items", maintenanceItemsRouter);
 
-app.use("/records", recordsRouter);
+app.use("/service-records", serviceRecordsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

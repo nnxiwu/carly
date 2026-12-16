@@ -6,8 +6,8 @@ export function useDeleteServiceRecord() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ recordId }: { recordId: string }) =>
-      apiFetch<void>(`/records/${recordId}`, {
+    mutationFn: ({ serviceRecordId }: { serviceRecordId: string }) =>
+      apiFetch<void>(`/service-records/${serviceRecordId}`, {
         method: "DELETE",
       }),
     onSuccess: () =>

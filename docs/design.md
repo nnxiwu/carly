@@ -154,8 +154,8 @@ Dates are `"YYYY-MM-DD"` strings. The auth endpoints are public. Every other end
 - `POST /auth/refresh`: body `{ refreshToken }`. Returns a new pair of tokens.
 - `POST /auth/logout`: body `{ refreshToken }`. Revokes it.
 - `GET /maintenance-items`: the user's maintenance items, each with its history. Seeds the default items on the first call.
-- `POST /maintenance-items/:maintenanceItemId/records`: body `{ date, notes? }` (`date` must be a real `YYYY-MM-DD` date, `notes` at most 500 characters). Adds a record to that item and returns it with 201.
-- `DELETE /records/:recordId`: deletes one record and returns 204.
+- `POST /maintenance-items/:maintenanceItemId/service-records`: body `{ date, notes? }` (`date` must be a real `YYYY-MM-DD` date, `notes` at most 500 characters). Adds a record to that item and returns it with 201.
+- `DELETE /service-records/:serviceRecordId`: deletes one record and returns 204.
 
 IDs in the URL are validated as UUIDs, so a malformed ID returns 400 instead of reaching Postgres. Ownership is checked inside the same SQL statement as the insert or delete. A resource that doesn't exist and one that belongs to someone else both return 404, so the API never reveals which IDs exist.
 
@@ -167,7 +167,7 @@ IDs in the URL are validated as UUIDs, so a malformed ID returns 400 instead of 
 
 ## Data model
 
-Naming: a maintenance item is one thing you maintain on the car (tyres, battery, oil). In prose, "item" is short for maintenance item. The car itself is not a table in the MVP, since there is only one. If multiple cars arrive later, a `vehicles` table would be added and each maintenance item would belong to a vehicle.
+Naming: a maintenance item is one thing you maintain on the car (tyres, battery, oil). In prose, "item" is short for maintenance item, but code always uses the full domain names: `maintenanceItem` / `MaintenanceItem` / `maintenance-items`, and `serviceRecord` / `ServiceRecord` / `service-records`, in variables, types, components, files and URLs. Raw database row types in the API end in `DbRow` (`MaintenanceItemDbRow`). User-facing text may say "items". The car itself is not a table in the MVP, since there is only one. If multiple cars arrive later, a `vehicles` table would be added and each maintenance item would belong to a vehicle.
 
 Domain types (in the shared `domain` package, independent of the database):
 
@@ -305,6 +305,8 @@ These live in the `default_maintenance_items` table, so they're data and can be 
 - Default items that depend on vehicle type (petrol, electric, moped). Needs a `vehicles` table with a type, and a `vehicle_type` on the default list.
 - Offline support
 - Android
+- Design phase: ask for confirmation before deleting a service record (React Native's `Alert` doesn't work on web, so this needs a cross-platform dialog)
+- The API should store `null` for notes that are empty after trimming; the app already treats an empty string as no notes
 - Clean up old `refresh_tokens` rows (expired or revoked, kept for a short grace period) on a schedule
 - `httpOnly` cookies for the refresh token, if the web version is ever released (needs CSRF protection)
 - Wrap screens in `SafeAreaView` (from `react-native-safe-area-context`) during the design phase

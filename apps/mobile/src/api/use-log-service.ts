@@ -15,7 +15,7 @@ export function useLogService() {
   return useMutation({
     mutationFn: ({ maintenanceItemId, date, notes }: LogServiceInput) =>
       apiFetch<ServiceRecord>(
-        `/maintenance-items/${maintenanceItemId}/records`,
+        `/maintenance-items/${maintenanceItemId}/service-records`,
         {
           method: "POST",
           body: {

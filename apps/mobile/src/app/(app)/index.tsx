@@ -45,8 +45,10 @@ export default function HomeScreen() {
     <SafeAreaView style={{ flex: 1 }}>
       <FlatList
         data={data}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <ItemRow item={item} today={today} />}
+        keyExtractor={(maintenanceItem) => maintenanceItem.id}
+        renderItem={({ item }) => (
+          <MaintenanceItemRow maintenanceItem={item} today={today} />
+        )}
         onRefresh={refetch}
         refreshing={isRefetching}
       />
@@ -55,20 +57,26 @@ export default function HomeScreen() {
   );
 }
 
-function ItemRow({ item, today }: { item: MaintenanceItem; today: string }) {
-  const status = getStatus(item, today);
-  const dueDate = getDueDate(item);
-  const lastDone = getLastDone(item);
+function MaintenanceItemRow({
+  maintenanceItem,
+  today,
+}: {
+  maintenanceItem: MaintenanceItem;
+  today: string;
+}) {
+  const status = getStatus(maintenanceItem, today);
+  const dueDate = getDueDate(maintenanceItem);
+  const lastDone = getLastDone(maintenanceItem);
 
   const logService = useLogService();
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   function handleDoneToday() {
-    logService.mutate({ maintenanceItemId: item.id, date: today });
+    logService.mutate({ maintenanceItemId: maintenanceItem.id, date: today });
   }
 
   let action;
-  if (item.interval.type === "none") {
+  if (maintenanceItem.interval.type === "none") {
     action = (
       <Button
         title="Done today"
@@ -79,7 +87,7 @@ function ItemRow({ item, today }: { item: MaintenanceItem; today: string }) {
   } else if (isFormOpen) {
     action = (
       <LogServiceForm
-        maintenanceItemId={item.id}
+        maintenanceItemId={maintenanceItem.id}
         today={today}
         onClose={() => setIsFormOpen(false)}
       />
@@ -90,7 +98,7 @@ function ItemRow({ item, today }: { item: MaintenanceItem; today: string }) {
 
   return (
     <View style={{ marginBottom: 16 }}>
-      <Text>{item.name}</Text>
+      <Text>{maintenanceItem.name}</Text>
       {status && <Text>Status: {status}</Text>}
       {dueDate && <Text>Due date: {dueDate}</Text>}
       <Text>Last done: {lastDone ?? "Never"}</Text>
@@ -98,7 +106,7 @@ function ItemRow({ item, today }: { item: MaintenanceItem; today: string }) {
       {logService.error && (
         <Text>There has been an error. Please try again</Text>
       )}
-      {item.history.map((serviceRecord) => (
+      {maintenanceItem.history.map((serviceRecord) => (
         <ServiceRecordRow
           key={serviceRecord.id}
           serviceRecord={serviceRecord}
@@ -165,7 +173,7 @@ function ServiceRecordRow({ serviceRecord }: { serviceRecord: ServiceRecord }) {
   const deleteServiceRecord = useDeleteServiceRecord();
 
   function handleDelete() {
-    deleteServiceRecord.mutate({ recordId: serviceRecord.id });
+    deleteServiceRecord.mutate({ serviceRecordId: serviceRecord.id });
   }
 
   return (
